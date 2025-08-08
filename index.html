@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interactive Logic Quiz</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Montserrat', sans-serif;
+            touch-action: manipulation;
+        }
+        .quiz-container {
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+        .option-btn {
+            transition: all 0.2s ease-in-out;
+        }
+        .option-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+        }
+        .correct {
+            animation: pulse-green 0.8s;
+        }
+        .incorrect {
+            animation: pulse-red 0.8s;
+        }
+        @keyframes pulse-green {
+            0% { box-shadow: 0 0 0 0 rgba(4, 120, 87, 0.7); }
+            70% { box-shadow: 0 0 0 15px rgba(4, 120, 87, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(4, 120, 87, 0); }
+        }
+        @keyframes pulse-red {
+            0% { box-shadow: 0 0 0 0 rgba(185, 28, 28, 0.7); }
+            70% { box-shadow: 0 0 0 15px rgba(185, 28, 28, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(185, 28, 28, 0); }
+        }
+        #timer-bar {
+            transition: width 1s linear;
+        }
+    </style>
+</head>
+<body class="bg-gray-100">
+
+    <div id="quiz-app" class="quiz-container bg-gray-900 text-white flex flex-col items-center justify-center p-4">
+
+        <!-- Start Screen -->
+        <div id="start-screen" class="text-center">
+            <h1 class="text-4xl md:text-6xl font-bold mb-4">Logic & Riddles Quiz</h1>
+            <p class="text-lg md:text-xl text-gray-300 mb-8">Ready to challenge your mind?</p>
+            <button id="start-btn" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-4 px-10 rounded-full text-2xl transition duration-300">Start Quiz</button>
+        </div>
+
+        <!-- Quiz Screen -->
+        <div id="quiz-screen" class="hidden w-full max-w-4xl flex-grow flex flex-col">
+            <!-- Header -->
+            <div class="flex justify-between items-center mb-4 p-4 bg-gray-800 rounded-lg">
+                <div class="text-lg">Question: <span id="question-count"></span></div>
+                <div class="text-lg font-bold">Score: <span id="score">0</span></div>
+            </div>
+
+            <!-- Question -->
+            <div class="bg-white text-gray-900 p-6 md:p-8 rounded-lg shadow-lg text-center mb-6 flex-grow flex items-center justify-center">
+                <h2 id="question-text" class="text-2xl md:text-3xl font-bold"></h2>
+            </div>
+            
+            <!-- Timer -->
+            <div class="w-full bg-gray-700 rounded-full h-4 mb-6">
+                <div id="timer-bar" class="bg-yellow-400 h-4 rounded-full" style="width: 100%"></div>
+            </div>
+
+            <!-- Options -->
+            <div id="options-container" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <!-- Options will be dynamically inserted here -->
+            </div>
+             <div id="hint-container" class="mt-4 text-center">
+                <button id="hint-btn" class="bg-gray-600 hover:bg-gray-700 text-white font-bold py-2 px-4 rounded-lg text-sm">Show Hint</button>
+                <p id="hint-text" class="hidden mt-2 text-gray-400 italic"></p>
+            </div>
+        </div>
+
+        <!-- End Screen -->
+        <div id="end-screen" class="hidden text-center">
+            <h2 class="text-5xl font-bold mb-4">Quiz Complete!</h2>
+            <p class="text-2xl text-gray-300 mb-2">Your Final Score:</p>
+            <p id="final-score" class="text-7xl font-bold text-yellow-400 mb-8"></p>
+            <button id="play-again-btn" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-4 px-10 rounded-full text-2xl transition duration-300">Play Again</button>
+        </div>
+
+    </div>
+
+    <script>
+        const quizData = [
+            { question: "I have cities, but no houses. I have mountains, but no trees. I have water, but no fish. What am I?", hint: "Think about a representation of the world, rather than the world itself.", options: [{ text: "A map", correct: true }, { text: "A globe", correct: false }, { text: "A photograph", correct: false }, { text: "A book", correct: false }] },
+            { question: "A farmer has 17 sheep. All but 9 die. How many sheep are left?", hint: "The answer is stated directly in the question if you read it carefully.", options: [{ text: "9", correct: true }, { text: "8", correct: false }, { text: "17", correct: false }, { text: "0", correct: false }] },
+            { question: "You meet two guards at a fork in the road. One always lies, and one always tells the truth. You can ask one question to find the correct path. What do you ask one of the guards?", hint: "You need a question where both the liar and the truth-teller would give you the same, useful direction.", options: [{ text: "Which path would the other guard say is the correct one?", correct: true }, { text: "Which path is the correct one?", correct: false }, { text: "Are you the one who tells the truth?", correct: false }, { text: "Is the other guard a liar?", correct: false }] },
+            { question: "What is the next number in the sequence: 1, 4, 9, 16, 25, ...?", hint: "Consider the relationship between a number's position in the sequence and its value.", options: [{ text: "36", correct: true }, { text: "32", correct: false }, { text: "49", correct: false }, { text: "30", correct: false }] },
+            { question: "A man is found unconscious in a room with a puddle of water and some broken glass. The room is locked from the inside. How did this happen?", hint: "The 'man' might not be human.", options: [{ text: "The man was a goldfish whose bowl fell and broke.", correct: true }, { text: "He slipped on the water and hit his head.", correct: false }, { text: "He was poisoned and dropped a glass of water.", correct: false }, { text: "The ceiling leaked and a light fixture broke.", correct: false }] },
+            { question: "What occurs once in a minute, twice in a moment, but never in a thousand years?", hint: "This is a riddle about the words themselves, not their meaning in time.", options: [{ text: "The letter 'M'", correct: true }, { text: "The letter 'O'", correct: false }, { text: "A second", correct: false }, { text: "The number 1", correct: false }] },
+            { question: "Brothers and sisters I have none, but that man's father is my father's son. Who is that man?", hint: "First, figure out the identity of 'my father's son'.", options: [{ text: "My son", correct: true }, { text: "Myself", correct: false }, { text: "My father", correct: false }, { text: "My uncle", correct: false }] },
+            { question: "When I was 6, my sister was half my age. Now I'm 70. How old is my sister?", hint: "The age difference between you and your sister always stays the same.", options: [{ text: "67", correct: true }, { text: "35", correct: false }, { text: "70", correct: false }, { text: "64", correct: false }] },
+            { question: "You are in a room with three light switches controlling a single bulb in another room you cannot see. How can you determine which switch controls the bulb by visiting the bulb's room only once?", hint: "Light bulbs produce something other than light that you can detect.", options: [{ text: "Flip one switch on for a minute, turn it off, flip a second switch on, then go into the room.", correct: true }, { text: "Flip one switch and go into the room.", correct: false }, { text: "Flip two switches on and go into the room.", correct: false }, { text: "It's impossible to know for sure in one visit.", correct: false }] },
+            { question: "What is the next letter in the series: J, F, M, A, M, ...?", hint: "Think about a common sequence of twelve items that we use to mark time.", options: [{ text: "J", correct: true }, { text: "A", correct: false }, { text: "S", correct: false }, { text: "O", correct: false }] },
+            { question: "All wizards have pointy hats. Gandalf has a pointy hat. What can you logically conclude?", hint: "The first statement only works in one direction. Does having the hat guarantee being a wizard?", options: [{ text: "Nothing can be concluded for certain.", correct: true }, { text: "Gandalf is a wizard.", correct: false }, { text: "All who have pointy hats are wizards.", correct: false }, { text: "Gandalf is not a wizard.", correct: false }] },
+            { question: "You have 8 identical-looking balls, but one is slightly heavier. Using a balance scale, what is the minimum number of weighings to find the heavy ball?", hint: "For the first weighing, divide the balls into three groups, not two.", options: [{ text: "2", correct: true }, { text: "1", correct: false }, { text: "3", correct: false }, { text: "4", correct: false }] },
+            { question: "What has a face and two hands but no arms or legs?", hint: "It's an object that helps you keep track of your day.", options: [{ text: "A clock", correct: true }, { text: "A coin", correct: false }, { text: "A river", correct: false }, { text: "A person", correct: false }] },
+            { question: "A barber in a town shaves all men who do not shave themselves. Who shaves the barber?", hint: "Consider what happens if the barber tries to shave himself, according to his own rule.", options: [{ text: "This is a paradox with no logical answer.", correct: true }, { text: "The barber shaves himself.", correct: false }, { text: "A woman shaves him.", correct: false }, { text: "Another barber shaves him.", correct: false }] },
+            { question: "How much dirt is in a hole that measures 2 feet wide by 3 feet long by 4 feet deep?", hint: "What is the definition of a hole?", options: [{ text: "None", correct: true }, { text: "24 cubic feet", correct: false }, { text: "12 cubic feet", correct: false }, { text: "9 cubic feet", correct: false }] },
+            { question: "A doctor gives you 3 pills and tells you to take one every half hour. How long will the pills last?", hint: "The time starts when you take the first pill. Count the intervals between pills.", options: [{ text: "1 hour", correct: true }, { text: "1.5 hours", correct: false }, { text: "30 minutes", correct: false }, { text: "3 hours", correct: false }] },
+            { question: "What is the next letter in this sequence: O, T, T, F, F, S, S, ...?", hint: "The sequence represents the first letter of something you use to count.", options: [{ text: "E", correct: true }, { text: "N", correct: false }, { text: "T", correct: false }, { text: "F", correct: false }] },
+            { question: "A man pushes his car to a hotel and tells the owner he's bankrupt. Why?", hint: "Think about what kind of 'car' you might push on a board.", options: [{ text: "He is playing Monopoly.", correct: true }, { text: "His car broke down in front of the hotel.", correct: false }, { text: "He is a famous race car driver who just lost a race.", correct: false }, { text: "He is a valet who crashed a customer's car.", correct: false }] },
+            { question: "What can travel all around the world while staying in a corner?", hint: "Think of something small that you might put on an envelope.", options: [{ text: "A stamp", correct: true }, { text: "A spider", correct: false }, { text: "The letter 'C'", correct: false }, { text: "A globe", correct: false }] },
+            { question: "I am an odd number. Take away a letter and I become even. What number am I?", hint: "This is a word puzzle. Think about the spelling of the number.", options: [{ text: "Seven", correct: true }, { text: "One", correct: false }, { text: "Nine", correct: false }, { text: "Eleven", correct: false }] },
+            { question: "What is full of holes but still holds water?", hint: "It's a common household item often used for cleaning.", options: [{ text: "A sponge", correct: true }, { text: "A colander", correct: false }, { text: "A sieve", correct: false }, { text: "A bucket", correct: false }] },
+            { question: "What can you catch but not throw?", hint: "This is something you get when you're sick.", options: [{ text: "A cold", correct: true }, { text: "A ball", correct: false }, { text: "A fish", correct: false }, { text: "A frisbee", correct: false }] },
+            { question: "I speak without a mouth and hear without ears. I have no body, but I come alive with wind. What am I?", hint: "This is something that comes back to you when you speak in a specific environment.", options: [{ text: "An echo", correct: true }, { text: "A ghost", correct: false }, { text: "A whisper", correct: false }, { text: "A radio", correct: false }] },
+            { question: "The more you take, the more you leave behind. What are they?", hint: "You make these when you walk.", options: [{ text: "Footsteps", correct: true }, { text: "Photographs", correct: false }, { text: "Memories", correct: false }, { text: "Thoughts", correct: false }] },
+            { question: "What has an eye but cannot see?", hint: "It's a tool used for sewing.", options: [{ text: "A needle", correct: true }, { text: "A telescope", correct: false }, { text: "A microscope", correct: false }, { text: "A potato", correct: false }] },
+            { question: "What has to be broken before you can use it?", hint: "This is a breakfast food.", options: [{ text: "An egg", correct: true }, { text: "A promise", correct: false }, { text: "A stick", correct: false }, { text: "A bone", correct: false }] },
+            { question: "What question can you never answer 'yes' to?", hint: "This question is a bit of a trick. Try to say 'yes' out loud.", options: [{ text: "Are you asleep yet?", correct: true }, { text: "Is the sky blue?", correct: false }, { text: "Do you like chocolate?", correct: false }, { text: "Is today Monday?", correct: false }] },
+            { question: "What is always in front of you but can’t be seen?", hint: "It's something that is in the future.", options: [{ text: "The future", correct: true }, { text: "The past", correct: false }, { text: "Your shadow", correct: false }, { text: "Your reflection", correct: false }] },
+            { question: "You're in a room with three doors. One leads to a pit of lava, one to a room of assassins, and one to a room with a lion that hasn't eaten in three years. Which door do you choose?", hint: "Think about the condition of the lion.", options: [{ text: "The door with the lion.", correct: true }, { text: "The door with assassins.", correct: false }, { text: "The door with lava.", correct: false }, { text: "It's impossible to escape.", correct: false }] },
+            { question: "What has a neck but no head?", hint: "It's a container you drink from.", options: [{ text: "A bottle", correct: true }, { text: "A snake", correct: false }, { text: "A giraffe", correct: false }, { text: "A shirt", correct: false }] },
+            { question: "What has one head, one foot, and four legs?", hint: "It's an object found in a bedroom.", options: [{ text: "A bed", correct: true }, { text: "A person", correct: false }, { text: "A horse", correct: false }, { text: "A dog", correct: false }] },
+            { question: "What goes up but never comes down?", hint: "This is a measure of your life.", options: [{ text: "Your age", correct: true }, { text: "A balloon", correct: false }, { text: "A rocket", correct: false }, { text: "The sun", correct: false }] },
+            { question: "A girl has as many brothers as sisters, but each brother has only half as many brothers as sisters. How many brothers and sisters are there?", hint: "Try working through the second part of the riddle first, from a brother's perspective.", options: [{ text: "3 brothers and 4 sisters", correct: true }, { text: "2 brothers and 3 sisters", correct: false }, { text: "4 brothers and 4 sisters", correct: false }, { text: "4 brothers and 3 sisters", correct: false }] },
+            { question: "What is the next number: 1, 1, 2, 3, 5, 8...?", hint: "It's a famous mathematical sequence where each number is the sum of the two preceding ones.", options: [{ text: "13", correct: true }, { text: "12", correct: false }, { text: "11", correct: false }, { text: "15", correct: false }] },
+            { question: "What starts with 'e', ends with 'e', but only has one letter?", hint: "This is a tricky word puzzle about an item you might send in the mail.", options: [{ text: "An envelope", correct: true }, { text: "An eye", correct: false }, { text: "An egg", correct: false }, { text: "An apple", correct: false }] },
+            { question: "What invention lets you look right through a wall?", hint: "It's a common household feature.", options: [{ text: "A window", correct: true }, { text: "A mirror", correct: false }, { text: "A telescope", correct: false }, { text: "A television", correct: false }] },
+            { question: "What runs around a house but doesn't move?", hint: "It marks the boundary of a yard.", options: [{ text: "A fence", correct: true }, { text: "A dog", correct: false }, { text: "A river", correct: false }, { text: "A car", correct: false }] },
+            { question: "What can you hold in your left hand but not your right?", hint: "Think about which part of your body is in each hand.", options: [{ text: "Your right elbow", correct: true }, { text: "A cup", correct: false }, { text: "A pen", correct: false }, { text: "Your nose", correct: false }] },
+            { question: "What loses its head in the morning and gets it back at night?", hint: "This is something you use for sleeping.", options: [{ text: "A pillow", correct: true }, { text: "A plant", correct: false }, { text: "A sun", correct: false }, { text: "A person", correct: false }] },
+            { question: "What has a thumb and four fingers, but is not alive?", hint: "It's an article of clothing.", options: [{ text: "A glove", correct: true }, { text: "A hand", correct: false }, { text: "A sock", correct: false }, { text: "A mitten", correct: false }] },
+            { question: "I am always hungry, I must always be fed, The finger I lick will soon turn red. What am I?", hint: "This is a danger you must be careful with.", options: [{ text: "Fire", correct: true }, { text: "A pet", correct: false }, { text: "A bug", correct: false }, { text: "A snake", correct: false }] },
+            { question: "What is always coming, but never arrives?", hint: "It's a concept of time.", options: [{ text: "Tomorrow", correct: true }, { text: "Yesterday", correct: false }, { text: "The end", correct: false }, { text: "The future", correct: false }] },
+            { question: "What kind of tree can you carry in your hand?", hint: "Think of a body part.", options: [{ text: "A palm tree", correct: true }, { text: "An oak tree", correct: false }, { text: "A pine tree", correct: false }, { text: "A maple tree", correct: false }] },
+            { question: "What belongs to you, but others use it more often than you do?", hint: "This is how people identify you.", options: [{ text: "Your name", correct: true }, { text: "Your phone", correct: false }, { text: "Your car", correct: false }, { text: "Your house", correct: false }] },
+            { question: "What is the center of gravity?", hint: "Look at the word 'gravity' itself.", options: [{ text: "The letter 'V'", correct: true }, { text: "The letter 'A'", correct: false }, { text: "The letter 'I'", correct: false }, { text: "The letter 'G'", correct: false }] },
+            { question: "The person who makes it, sells it. The person who buys it, never uses it. The person who uses it, never sees it. What is it?", hint: "This is an item for a funeral.", options: [{ text: "A coffin", correct: true }, { text: "A car", correct: false }, { text: "A television", correct: false }, { text: "A book", correct: false }] },
+            { question: "What has an ear but cannot hear?", hint: "It's a vegetable.", options: [{ text: "A corn cob", correct: true }, { text: "A head of lettuce", correct: false }, { text: "A carrot", correct: false }, { text: "A potato", correct: false }] },
+            { question: "What has a mouth, but never speaks, and a bed, but never sleeps?", hint: "It's a natural geographical feature.", options: [{ text: "A river", correct: true }, { text: "A person", correct: false }, { text: "A house", correct: false }, { text: "A tree", correct: false }] },
+            { question: "What has an island but not a lake?", hint: "You read this every day.", options: [{ text: "A newspaper", correct: true }, { text: "A map", correct: false }, { text: "A car", correct: false }, { text: "An eye", correct: false }] },
+            { question: "What is so fragile that just saying its name breaks it?", hint: "It's something that is silent.", options: [{ text: "Silence", correct: true }, { text: "A glass", correct: false }, { text: "A promise", correct: false }, { text: "A window", correct: false }] },
+            { question: "What is the next letter in the series: A, C, E, G, ...?", hint: "The letters skip one in the alphabet.", options: [{ text: "I", correct: true }, { text: "H", correct: false }, { text: "J", correct: false }, { text: "K", correct: false }] },
+            { question: "What is a four-letter word that can be written forward, backward or upside down and can still be read from left to right?", hint: "This is a time of day.", options: [{ text: "NOON", correct: true }, { text: "TIME", correct: false }, { text: "WORD", correct: false }, { text: "LOOK", correct: false }] },
+            { question: "What is it that goes up and down but never moves?", hint: "This is part of a building.", options: [{ text: "A staircase", correct: true }, { text: "An elevator", correct: false }, { text: "A seesaw", correct: false }, { text: "A yo-yo", correct: false }] },
+            { question: "What building has the most stories?", hint: "Think about the different meanings of the word 'stories'.", options: [{ text: "A library", correct: true }, { text: "A skyscraper", correct: false }, { text: "A hotel", correct: false }, { text: "A castle", correct: false }] },
+            { question: "A woman is sitting in her hotel room when there is a knock on the door. She opens it to a man she has never seen before. He says, 'I'm sorry, I have the wrong room.' He turns and leaves. The woman immediately calls hotel security. Why?", hint: "How did he know he had the wrong room?", options: [{ text: "He didn't have a key to his own room.", correct: true }, { text: "He looked suspicious.", correct: false }, { text: "She knew he was a con artist.", correct: false }, { text: "He was too tall.", correct: false }] },
+            { question: "What is full of keys, but can't open a single lock?", hint: "It's a musical instrument.", options: [{ text: "A piano", correct: true }, { text: "A car", correct: false }, { text: "A keyboard", correct: false }, { text: "A locker", correct: false }] },
+            { question: "What kind of coat is best put on wet?", hint: "This is a type of liquid that you apply.", options: [{ text: "A coat of paint", correct: true }, { text: "A raincoat", correct: false }, { text: "A jacket", correct: false }, { text: "A sweater", correct: false }] },
+            { question: "A bus driver goes the wrong way on a one-way street. He passes 10 police officers, but none of them stop him. Why?", hint: "The key is what the driver is doing.", options: [{ text: "He was walking.", correct: true }, { text: "He had a special permit.", correct: false }, { text: "The police officers were on a break.", correct: false }, { text: "It was a holiday.", correct: false }] },
+            { question: "A woman shoots her husband, then holds him underwater for five minutes. A little while later, they go out to dinner together. How is this possible?", hint: "Think about different meanings of the word 'shoots'.", options: [{ text: "She was a photographer and developed the picture.", correct: true }, { text: "She was a director making a movie.", correct: false }, { text: "She was a doctor who shot him with a syringe.", correct: false }, { text: "They got in a fight and made up.", correct: false }] },
+            { question: "What is the next number in this sequence: 3, 5, 8, 13, 21...?", hint: "This is the Fibonacci sequence, starting at 3 and 5.", options: [{ text: "34", correct: true }, { text: "29", correct: false }, { text: "32", correct: false }, { text: "45", correct: false }] },
+            { question: "What has a voice but no body, and a mouth but no head?", hint: "This object is a natural wonder.", options: [{ text: "An echo", correct: true }, { text: "A bird", correct: false }, { text: "A phone", correct: false }, { text: "A river", correct: false }] },
+            { question: "I have seas, but no water; coasts, but no sand; and towns, but no people. What am I?", hint: "This is a physical representation.", options: [{ text: "A map", correct: true }, { text: "A book", correct: false }, { text: "A painting", correct: false }, { text: "A globe", correct: false }] },
+            { question: "You have a barrel of water. You put a fish in the barrel. The fish swims to the bottom and then dies. Why did the fish die?", hint: "This is a word game riddle.", options: [{ text: "The barrel had a hole in it.", correct: true }, { text: "The water was too cold.", correct: false }, { text: "The fish was sick.", correct: false }, { text: "The fish was hungry.", correct: false }] },
+            { question: "What do you throw out when you want to use it, and take in when you don't?", hint: "This is related to fishing.", options: [{ text: "An anchor", correct: true }, { text: "A ball", correct: false }, { text: "A fishing line", correct: false }, { text: "A net", correct: false }] },
+            { question: "What has an ear, but cannot hear?", hint: "This is a part of a tool.", options: [{ text: "A hammer", correct: true }, { text: "A needle", correct: false }, { text: "A corn cob", correct: false }, { text: "A spoon", correct: false }] },
+            { question: "What kind of room has no doors or windows?", hint: "Think about the different meanings of the word 'room'.", options: [{ text: "A mushroom", correct: true }, { text: "A bedroom", correct: false }, { text: "A kitchen", correct: false }, { text: "A classroom", correct: false }] },
+            { question: "What has to be broken to be of any use?", hint: "This is a puzzle related to a well-known object.", options: [{ text: "A code", correct: true }, { text: "A glass", correct: false }, { text: "A promise", correct: false }, { text: "A chain", correct: false }] },
+            { question: "What is the next letter in the series: A, B, C, D, ...?", hint: "The letters follow a logical sequence.", options: [{ text: "E", correct: true }, { text: "F", correct: false }, { text: "G", correct: false }, { text: "H", correct: false }] },
+            { question: "What is always coming, but never arrives?", hint: "This is a concept of time.", options: [{ text: "Tomorrow", correct: true }, { text: "The future", correct: false }, { text: "The end", correct: false }, { text: "Yesterday", correct: false }] },
+            { question: "What is the longest word in the English language?", hint: "This is a trick question. The answer is not a word you might expect.", options: [{ text: "SMILES", correct: true }, { text: "SUPERCALIFRAGILISTICEXPIALIDOCIOUS", correct: false }, { text: "ANTIDISESTABLISHMENTARIANISM", correct: false }, { text: "PNEUMONOULTRAMICROSCOPICSILICOVOLCANOCONIOSIS", correct: false }] }
+        ];
+
+        const startScreen = document.getElementById('start-screen');
+        const quizScreen = document.getElementById('quiz-screen');
+        const endScreen = document.getElementById('end-screen');
+        const startBtn = document.getElementById('start-btn');
+        const playAgainBtn = document.getElementById('play-again-btn');
+
+        const questionText = document.getElementById('question-text');
+        const optionsContainer = document.getElementById('options-container');
+        const questionCountEl = document.getElementById('question-count');
+        const scoreEl = document.getElementById('score');
+        const finalScoreEl = document.getElementById('final-score');
+        const timerBar = document.getElementById('timer-bar');
+
+        const hintBtn = document.getElementById('hint-btn');
+        const hintText = document.getElementById('hint-text');
+
+        let shuffledQuestions, currentQuestionIndex;
+        let score = 0;
+        let timer;
+        const TIME_LIMIT = 15; // 15 seconds per question
+
+        startBtn.addEventListener('click', startQuiz);
+        playAgainBtn.addEventListener('click', startQuiz);
+
+        function startQuiz() {
+            startScreen.classList.add('hidden');
+            endScreen.classList.add('hidden');
+            quizScreen.classList.remove('hidden');
+            
+            shuffledQuestions = [...quizData].sort(() => Math.random() - 0.5);
+            currentQuestionIndex = 0;
+            score = 0;
+            scoreEl.innerText = score;
+            
+            setNextQuestion();
+        }
+
+        function setNextQuestion() {
+            resetState();
+            if (currentQuestionIndex < shuffledQuestions.length) {
+                showQuestion(shuffledQuestions[currentQuestionIndex]);
+                startTimer();
+            } else {
+                showEndScreen();
+            }
+        }
+
+        function showQuestion(question) {
+            questionCountEl.innerText = `${currentQuestionIndex + 1} / ${shuffledQuestions.length}`;
+            questionText.innerText = question.question;
+            
+            // Shuffle options for variety
+            const shuffledOptions = [...question.options].sort(() => Math.random() - 0.5);
+
+            shuffledOptions.forEach(option => {
+                const button = document.createElement('button');
+                button.innerText = option.text;
+                button.classList.add('option-btn', 'w-full', 'p-4', 'md:p-5', 'text-lg', 'md:text-xl', 'font-semibold', 'rounded-lg', 'shadow-md');
+                
+                // Assign colors like Kahoot
+                const colors = ['bg-red-600', 'bg-blue-600', 'bg-yellow-500', 'bg-green-600'];
+                const hoverColors = ['hover:bg-red-700', 'hover:bg-blue-700', 'hover:bg-yellow-600', 'hover:bg-green-700'];
+                const colorIndex = shuffledOptions.indexOf(option) % 4;
+                button.classList.add(colors[colorIndex], hoverColors[colorIndex]);
+
+                if (option.correct) {
+                    button.dataset.correct = option.correct;
+                }
+                button.addEventListener('click', selectAnswer);
+                optionsContainer.appendChild(button);
+            });
+
+            hintText.innerText = question.hint;
+            hintBtn.onclick = () => {
+                hintText.classList.remove('hidden');
+                hintBtn.classList.add('hidden');
+            };
+        }
+        
+        function resetState() {
+            clearTimeout(timer);
+            while (optionsContainer.firstChild) {
+                optionsContainer.removeChild(optionsContainer.firstChild);
+            }
+            hintText.classList.add('hidden');
+            hintBtn.classList.remove('hidden');
+        }
+
+        function selectAnswer(e) {
+            clearTimeout(timer);
+            const selectedBtn = e.target;
+            const correct = selectedBtn.dataset.correct === 'true';
+            
+            if (correct) {
+                score += 10; // Add points for correct answer
+                scoreEl.innerText = score;
+            }
+            
+            setStatusClass(selectedBtn, correct);
+            
+            Array.from(optionsContainer.children).forEach(button => {
+                button.disabled = true; // Disable all buttons after an answer
+                if (button.dataset.correct === 'true') {
+                    setStatusClass(button, true);
+                }
+            });
+
+            setTimeout(() => {
+                currentQuestionIndex++;
+                setNextQuestion();
+            }, 2000);
+        }
+
+        function setStatusClass(element, correct) {
+            if (correct) {
+                element.classList.add('correct');
+                element.classList.remove('bg-red-600', 'bg-blue-600', 'bg-yellow-500');
+                element.classList.add('bg-green-600');
+            } else {
+                element.classList.add('incorrect');
+                element.classList.remove('bg-blue-600', 'bg-yellow-500', 'bg-green-600');
+                element.classList.add('bg-red-600');
+            }
+        }
+        
+        function startTimer() {
+            timerBar.style.width = '100%';
+            timerBar.style.transition = `width ${TIME_LIMIT}s linear`;
+            requestAnimationFrame(() => {
+                timerBar.style.width = '0%';
+            });
+
+            timer = setTimeout(() => {
+                // Time's up, move to next question
+                Array.from(optionsContainer.children).forEach(button => {
+                    button.disabled = true;
+                    if (button.dataset.correct === 'true') {
+                       setStatusClass(button, true);
+                       button.classList.add('incorrect'); // Pulse red to show time's up
+                    }
+                });
+                 setTimeout(() => {
+                    currentQuestionIndex++;
+                    setNextQuestion();
+                }, 2000);
+            }, TIME_LIMIT * 1000);
+        }
+
+        function showEndScreen() {
+            quizScreen.classList.add('hidden');
+            endScreen.classList.remove('hidden');
+            finalScoreEl.innerText = score;
+        }
+
+    </script>
+</body>
+</html>
